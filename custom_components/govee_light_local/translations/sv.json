@@ -1,9 +1,32 @@
 {
     "config": {
         "step": {
-            "confirm": {
-                "description": "Vill du starta installationen?"
+            "user": {
+                "description": "Aktivera f\u00f6rst LAN Control f\u00f6r lamporna i appen Govee Home.",
+                "data": {
+                    "hosts": "IP-adresser"
+                },
+                "data_description": {
+                    "hosts": "Valfritt. Beh\u00f6vs bara f\u00f6r lampor som inte hittas automatiskt, till exempel p\u00e5 ett annat VLAN. Ge dem en fast IP-adress i routern."
+                }
+            },
+            "reconfigure": {
+                "description": "Aktivera f\u00f6rst LAN Control f\u00f6r lamporna i appen Govee Home.",
+                "data": {
+                    "hosts": "IP-adresser"
+                },
+                "data_description": {
+                    "hosts": "Valfritt. Beh\u00f6vs bara f\u00f6r lampor som inte hittas automatiskt, till exempel p\u00e5 ett annat VLAN. Ge dem en fast IP-adress i routern."
+                }
             }
+        },
+        "error": {
+            "invalid_host": "Ange giltiga IPv4-adresser",
+            "no_devices_found": "Inga enheter hittades i n\u00e4tverket"
+        },
+        "abort": {
+            "reconfigure_successful": "Omkonfigurationen lyckades",
+            "single_instance_allowed": "Redan konfigurerad. Endast en konfiguration \u00e4r m\u00f6jlig."
         }
     },
     "entity": {

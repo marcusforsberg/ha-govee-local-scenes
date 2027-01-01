@@ -1,9 +1,32 @@
 {
   "config": {
     "step": {
-      "confirm": {
-        "description": "[%key:common::config_flow::description::confirm_setup%]"
+      "user": {
+        "description": "Enable LAN Control for your lights in the Govee Home app first.",
+        "data": {
+          "hosts": "IP addresses"
+        },
+        "data_description": {
+          "hosts": "Optional. Only needed for lights that are not found automatically, for example on another VLAN. Give them a fixed IP address in your router."
+        }
+      },
+      "reconfigure": {
+        "description": "Enable LAN Control for your lights in the Govee Home app first.",
+        "data": {
+          "hosts": "IP addresses"
+        },
+        "data_description": {
+          "hosts": "Optional. Only needed for lights that are not found automatically, for example on another VLAN. Give them a fixed IP address in your router."
+        }
       }
+    },
+    "error": {
+      "invalid_host": "Enter valid IPv4 addresses",
+      "no_devices_found": "No devices found on the network"
+    },
+    "abort": {
+      "reconfigure_successful": "Re-configuration was successful",
+      "single_instance_allowed": "Already configured. Only a single configuration possible."
     }
   },
   "entity": {
