@@ -127,7 +127,7 @@ Thanks to everyone who took the time to test their lights and report back. Other
 
 - Music mode and DIY scenes are not supported.
 - Some models do not accept scenes over the LAN API, even though their scenes show up in the Effect menu: the H6006, the H60A6, the H601B and the H60A1 have been reported so far.
-- The current scene is not read back from the light: if you change it in the Govee app, Home Assistant still shows the last scene it sent.
+- Scenes started in the Govee app show up within 30 seconds, but only if the light reports its scene over the local network. Other lights keep showing the last scene that Home Assistant sent.
 - This is a snapshot of the built-in integration from Home Assistant 2026.10. Updates to the built-in version are not applied automatically.
 
 ## 🗑️ Uninstall

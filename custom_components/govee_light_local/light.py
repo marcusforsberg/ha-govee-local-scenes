@@ -1,6 +1,7 @@
 """Govee light local."""
 
 import logging
+from time import monotonic
 from typing import Any, override
 
 from govee_local_api import GoveeDevice, GoveeLightFeatures
@@ -23,11 +24,14 @@ from homeassistant.util import dt as dt_util
 
 from .const import DEVICE_TIMEOUT, DOMAIN, MANUFACTURER
 from .coordinator import GoveeLocalApiCoordinator, GoveeLocalConfigEntry
+from .mode_report import ModeReport
 from .scene_library import SceneLibrary, match_effect, send_scene
 
 _LOGGER = logging.getLogger(__name__)
 
 _NONE_SCENE = "none"
+# A report that was on its way during a command still describes the mode before it
+_REPORT_GRACE = 3.0
 
 
 async def async_setup_entry(
@@ -66,6 +70,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     _fixed_color_mode: ColorMode | None = None
     _attr_effect_list: list[str] | None = None
     _attr_effect: str | None = None
+    # Whether the light itself has reported the current effect
+    _effect_reported = False
+    _last_command = float("-inf")
     _attr_supported_features: LightEntityFeature = LightEntityFeature(0)
     _last_color_state: (
         tuple[
@@ -106,6 +113,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
                 self._attr_effect_list = [_NONE_SCENE, *capabilities.scenes.keys()]
 
         self._local_effects = effects or {}
+        self._effect_by_code = {
+            scene["code"]: name for name, scene in reversed(self._local_effects.items())
+        }
         if self._local_effects:
             self._attr_supported_features = LightEntityFeature.EFFECT
             self._attr_effect_list = [_NONE_SCENE, *self._local_effects]
@@ -183,6 +193,8 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the device on."""
 
+        self._last_command = monotonic()
+        self._effect_reported = False
         requested = kwargs.get(ATTR_EFFECT)
         effect = match_effect(requested, self._attr_effect_list)
         if requested and effect is None:
@@ -236,16 +248,40 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         """Register update callback when entity is added."""
         await super().async_added_to_hass()
         self._device.set_update_callback(self._update_callback)
+        self.coordinator.set_mode_callback(self._device, self._mode_callback)
 
     @override
     async def async_will_remove_from_hass(self) -> None:
         """Unregister update callback when entity is removed."""
         self._device.set_update_callback(None)
+        self.coordinator.set_mode_callback(self._device, None)
         await super().async_will_remove_from_hass()
 
     @callback
     def _update_callback(self, device: GoveeDevice) -> None:
         """Handle device state updates pushed by the library."""
+        self.async_write_ha_state()
+
+    @callback
+    def _mode_callback(self, report: ModeReport) -> None:
+        """Follow scenes that were started or ended outside Home Assistant."""
+        if monotonic() - self._last_command < _REPORT_GRACE:
+            return
+        effect = self._effect_by_code.get(report.scene_code)
+        if effect == self._attr_effect:
+            self._effect_reported = effect is not None
+            return
+        if effect is not None:
+            self._save_last_color_state()
+            self._attr_effect = effect
+            self._effect_reported = True
+        elif self._effect_reported:
+            # Only trust the end of an effect that the light has reported before
+            self._attr_effect = None
+            self._effect_reported = False
+            self._last_color_state = None
+        else:
+            return
         self.async_write_ha_state()
 
     def _save_last_color_state(self) -> None:
