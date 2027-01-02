@@ -5,7 +5,7 @@ from collections.abc import Callable
 import logging
 from typing import override
 
-from govee_local_api import GoveeController, GoveeDevice
+from govee_local_api import GoveeDevice
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -16,8 +16,11 @@ from .const import (
     CONF_LISTENING_PORT_DEFAULT,
     CONF_MULTICAST_ADDRESS_DEFAULT,
     CONF_TARGET_PORT_DEFAULT,
+    MODE_REQUEST_LIMIT,
     SCAN_INTERVAL,
 )
+from .mode_report import MODE_REQUESTS, ModeReport, ModeReportController
+from .scene_library import LAN_PORT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,8 +46,10 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
             update_interval=SCAN_INTERVAL,
         )
 
-        self._controllers: list[GoveeController] = [
-            GoveeController(
+        self._mode_callbacks: dict[str, Callable[[ModeReport], None]] = {}
+        self._mode_requests: dict[str, int] = {}
+        self._controllers: list[ModeReportController] = [
+            ModeReportController(
                 loop=hass.loop,
                 logger=_LOGGER,
                 listening_addresses=source_ip,
@@ -58,6 +63,7 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
             for source_ip in source_ips
         ]
         for controller in self._controllers:
+            controller.mode_callback = self._mode_reported
             for host in hosts:
                 controller.add_device_to_discovery_queue(host)
 
@@ -73,6 +79,33 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
 
         for controller in self._controllers:
             controller.set_device_discovered_callback(callback)
+
+    def set_mode_callback(
+        self, device: GoveeDevice, callback: Callable[[ModeReport], None] | None
+    ) -> None:
+        """Set the callback for the mode that a light reports."""
+
+        if callback:
+            self._mode_callbacks[device.fingerprint] = callback
+        else:
+            self._mode_callbacks.pop(device.fingerprint, None)
+
+    def _mode_reported(self, ip: str, report: ModeReport) -> None:
+        for device in self.devices:
+            if device.ip == ip:
+                self._mode_requests[device.fingerprint] = 0
+                if callback := self._mode_callbacks.get(device.fingerprint):
+                    callback(report)
+
+    def _request_modes(self) -> None:
+        for device in self.devices:
+            requests = self._mode_requests.get(device.fingerprint, 0)
+            transport = device.transport
+            if requests >= MODE_REQUEST_LIMIT or transport is None or transport.is_closing():
+                continue
+            self._mode_requests[device.fingerprint] = requests + 1
+            for request in MODE_REQUESTS:
+                transport.sendto(request, (device.ip, LAN_PORT))
 
     def cleanup(self) -> list[asyncio.Event]:
         """Stop and cleanup the coordinator."""
@@ -116,4 +149,5 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
     async def _async_update_data(self) -> list[GoveeDevice]:
         for controller in self._controllers:
             controller.send_update_message()
+        self._request_modes()
         return self.devices
