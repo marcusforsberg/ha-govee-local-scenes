@@ -85,6 +85,12 @@ data:
 
 Categories follow the language of your Home Assistant instance when a translation exists (French for now), English otherwise. If a scene name appears twice in the same category, the scene code is added in parentheses.
 
+### Color of the light during a scene
+
+Lights do not report the colors of a scene. Home Assistant therefore shows a blend of the colors in the scene, taken from the scene catalog. When one color cannot describe the scene, like a rainbow, or when its colors are not known, the light is shown as on without a color. This only changes what Home Assistant shows, never what is sent to the light.
+
+The scene and its color are remembered when Home Assistant restarts.
+
 ## ⚙️ How it works
 
 Govee publishes the scene catalog of each model in a public library used by its app. Each scene comes with a code and, for animated scenes, a parameter block. The integration turns that into the `ptReal` packets the light understands and sends them over UDP to port 4003, exactly like the app does on the local network.
