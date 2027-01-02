@@ -32,6 +32,7 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
         hass: HomeAssistant,
         config_entry: GoveeLocalConfigEntry,
         source_ips: set[str],
+        hosts: list[str],
     ) -> None:
         """Initialize my coordinator."""
         super().__init__(
@@ -56,6 +57,9 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
             )
             for source_ip in source_ips
         ]
+        for controller in self._controllers:
+            for host in hosts:
+                controller.add_device_to_discovery_queue(host)
 
     async def start(self) -> None:
         """Start the Govee coordinator."""

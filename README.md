@@ -65,6 +65,10 @@ Click the button below, then **Download** and restart Home Assistant. On Home As
 
 If you already use the built-in integration, there is nothing else to do: your lights come back with the new Effect list after the restart. Otherwise add **Govee lights local** from **Settings > Devices & services**.
 
+### Lights on another network
+
+Lights are found with multicast, which usually does not cross VLANs. If yours are not found, give them a fixed IP address in your router and enter it under **IP addresses** when you add the integration. To change it later, choose **Reconfigure** in the menu of the integration. Home Assistant must be able to reach the lights on UDP ports 4001 and 4003, and the lights must be able to reach Home Assistant on UDP port 4002.
+
 ## 🎨 Usage
 
 <p align="center">
