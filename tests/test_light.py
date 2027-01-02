@@ -21,6 +21,8 @@ class _Transport:
 
 class _Device:
     def __init__(self, events):
+        self.sku = "H1630"
+        self.lastseen = None
         self.ip = "192.168.1.10"
         self.on = False
         self.brightness = 40
